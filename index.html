@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Comunicação de Sensores com Contiki OS - Projeto TP4</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    h1, h2, h3 {
+      color: #2c3e50;
+      border-bottom: 2px solid #3498db;
+      padding-bottom: 10px;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    section {
+      background-color: white;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 15px 0;
+    }
+    table th, table td {
+      border: 1px solid #ddd;
+      padding: 12px;
+      text-align: left;
+    }
+    table th {
+      background-color: #3498db;
+      color: white;
+    }
+    table tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+    ul, ol {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    .file-link {
+      display: inline-block;
+      background-color: #3498db;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 4px;
+      text-decoration: none;
+      margin: 5px 5px 5px 0;
+      font-size: 14px;
+      transition: background-color 0.3s;
+    }
+    .file-link:hover {
+      background-color: #2980b9;
+    }
+    .file-category {
+      background-color: #ecf0f1;
+      padding: 15px;
+      border-left: 4px solid #3498db;
+      margin-bottom: 15px;
+      border-radius: 4px;
+    }
+    .code-block {
+      background-color: #f4f4f4;
+      border-left: 3px solid #3498db;
+      padding: 15px;
+      margin: 10px 0;
+      font-family: 'Courier New', monospace;
+      overflow-x: auto;
+    }
+    .badge {
+      display: inline-block;
+      background-color: #27ae60;
+      color: white;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      margin: 0 3px;
+    }
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: #7f8c8d;
+      border-top: 1px solid #bdc3c7;
+      margin-top: 30px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🌐 Sistema de Comunicação de Sensores com Contiki OS</h1>
+  <p style="text-align: center; font-size: 18px; color: #7f8c8d;">Projeto TP4 - Instituto Politécnico de Viana do Castelo</p>
+
+  <section>
+    <h2>📖 Descrição Geral</h2>
+    <p>
+      Este projeto demonstra a implementação de um <strong>sistema de comunicação de sensores baseado em Contiki OS v3.x</strong>, 
+      com foco em processamento modular, comunicação via UDP (Unicast/Multicast) e adaptação a múltiplas plataformas de hardware 
+      (Motes Z1 e SKY).
+    </p>
+    <p>
+      A arquitetura separa claramente as responsabilidades: sensores modulares independentes recolhem dados, um cliente UDP os 
+      recolhe e envia, e um servidor UDP os recebe e apresenta no terminal. Cada componente pode ser compilado para diferentes 
+      plataformas com ajustes automáticos via pré-processador.
+    </p>
+    <p>
+      <span class="badge">Contiki OS v3.x</span>
+      <span class="badge">C</span>
+      <span class="badge">Embedded Systems</span>
+      <span class="badge">WSN</span>
+    </p>
+  </section>
+
+  <section>
+    <h2>🎯 Objetivos de Aprendizagem</h2>
+    <ul>
+      <li>Compreender a arquitetura modular de processos em Contiki OS</li>
+      <li>Implementar leitura de sensores periféricos com eventos</li>
+      <li>Estruturar comunicação de rede (UDP) em sistemas embebidos</li>
+      <li>Adaptar código para múltiplas plataformas (Z1, SKY)</li>
+      <li>Monitorizar consumo de energia (Energest)</li>
+      <li>Usar configuração centralizada para modificar comportamento</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🏛️ Arquitetura do Sistema</h2>
+    <pre class="code-block">
+┌─────────────────────────────────────────────────────────┐
+│                 CLIENTE (Mote)                          │
+├─────────────────────────────────────────────────────────┤
+│                 UDP Client Process                      │
+│  ┌──────────────────────────────────────────────────┐   │
+│  │ Recolhe eventos dos sensores modulares           │   │
+│  │ Envia pacotes UDP para Servidor                  │   │
+│  │ Monitora consumo energético                      │   │
+│  └──────────────────────────────────────────────────┘   │
+│            ↓              ↓              ↓               │
+│  ┌─────────────┐ ┌──────────────┐ ┌─────────────┐      │
+│  │Temp Process │ │Button Process│ │   Energest  │      │
+│  │ (Periódico) │ │ (Evento)     │ │   (Leitura) │      │
+│  └─────────────┘ └──────────────┘ └─────────────┘      │
+│         ↓              ↓                                 │
+│  ┌─────────────────────────────────────┐               │
+│  │      Hardware Sensors (Z1/SKY)      │               │
+│  │ tmp102/sht11 (Temp) | Button        │               │
+│  └─────────────────────────────────────┘               │
+└─────────────────────────────────────────────────────────┘
+               UDP (Unicast/Multicast)
+               Port 1234
+                    ↓
+┌─────────────────────────────────────────────────────────┐
+│                 SERVIDOR (Mote)                         │
+├─────────────────────────────────────────────────────────┤
+│                 UDP Server Process                      │
+│  ┌──────────────────────────────────────────────────┐   │
+│  │ Recebe pacotes UDP                               │   │
+│  │ Formata dados por tipo de sensor                 │   │
+│  │ Imprime no terminal                              │   │
+│  └──────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────┘
+    </pre>
+  </section>
+
+  <section>
+    <h2>📁 Estrutura de Ficheiros</h2>
+    
+    <h3>1️⃣ Configuração e Build</h3>
+    <div class="file-category">
+      <p><strong>Makefile</strong> — Configuração de compilação</p>
+      <ul>
+        <li>Define projetos (udp-server, udp-client)</li>
+        <li>Inclui ficheiros de sensores modulares (sensor-temp.c, sensor-button.c)</li>
+        <li>Ativa project-conf.h via CFLAGS</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/Makefile" class="file-link">Ver Makefile</a>
+    </div>
+
+    <div class="file-category">
+      <p><strong>project-conf.h</strong> — Configuração centralizada do projeto</p>
+      <ul>
+        <li><code>UNICAST</code> — Define modo Unicast (1) ou Multicast (0)</li>
+        <li><code>UIP_CONF_IPV6_RPL</code> — Desativa RPL para comunicação 1-salto</li>
+        <li><code>NETSTACK_CONF_RDC</code> — Define camada RDC (Radio Duty Cycling)</li>
+        <li><code>NETSTACK_CONF_MAC</code> — Define camada MAC (CSMA)</li>
+        <li><code>ENERGEST_CONF_ON</code> — Ativa monitorização de energia</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/project-conf.h" class="file-link">Ver project-conf.h</a>
+    </div>
+
+    <div class="file-category">
+      <p><strong>clean.sh</strong> — Script de limpeza</p>
+      <ul>
+        <li>Remove binários compilados para diferentes plataformas</li>
+        <li>Remove diretórios de objectos intermediários</li>
+        <li>Garante ambiente limpo para recompilação</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/clean.sh" class="file-link">Ver clean.sh</a>
+    </div>
+
+    <h3>2️⃣ Módulos de Sensores</h3>
+    <div class="file-category">
+      <p><strong>sensor-common.h</strong> — Definições partilhadas</p>
+      <ul>
+        <li>IDs de sensores (ID_Z1_TEMP, ID_SKY_TEMP, ID_Z1_BUTTON, ID_SKY_BUTTON)</li>
+        <li>Estrutura <code>pacote_sensor_t</code> com atributo <code>packed</code> (compatibilidade entre arquiteturas)</li>
+        <li>Declaração de eventos globais (event_temp_reading, event_button_pressed)</li>
+        <li>Porta UDP (UDP_PORT = 1234)</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-common.h" class="file-link">Ver sensor-common.h</a>
+    </div>
+
+    <div class="file-category">
+      <p><strong>sensor-temp.h / sensor-temp.c</strong> — Processo de leitura de temperatura</p>
+      <ul>
+        <li><strong>Periodicidade:</strong> READING_TIME = 10 segundos</li>
+        <li><strong>Detecção de Plataforma:</strong>
+          <ul>
+            <li>Z1: Usa <code>tmp102</code> (sensor integrado)</li>
+            <li>SKY: Usa <code>sht11_sensor</code> (sensor de humidade com temp)</li>
+          </ul>
+        </li>
+        <li><strong>Funções:</strong> temp_start(), temp_stop(), temp_get()</li>
+        <li><strong>Processo:</strong> sensor_temp_process (evento PROCESS_BROADCAST)</li>
+        <li><strong>Saída:</strong> Estrutura pacote_sensor_t com timestamp, seq, id, value</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-temp.h" class="file-link">Ver sensor-temp.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-temp.c" class="file-link">Ver sensor-temp.c</a>
+    </div>
+
+    <div class="file-category">
+      <p><strong>sensor-button.h / sensor-button.c</strong> — Processo de detecção de botão</p>
+      <ul>
+        <li><strong>Detecção de Plataforma:</strong>
+          <ul>
+            <li>Z1: Suportado via button_sensor</li>
+            <li>SKY: Pode ser adaptado se tiver botão</li>
+          </ul>
+        </li>
+        <li><strong>Funções:</strong> button_start(), button_stop()</li>
+        <li><strong>Processo:</strong> sensor_button_process (evento ao detetar pressão)</li>
+        <li><strong>Ativação:</strong> Manual (iniciado por udp-client)</li>
+        <li><strong>Saída:</strong> Estrutura pacote_sensor_t com contagem de pressões</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-button.h" class="file-link">Ver sensor-button.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-button.c" class="file-link">Ver sensor-button.c</a>
+    </div>
+
+    <h3>3️⃣ Comunicação UDP</h3>
+    <div class="file-category">
+      <p><strong>udp-client.h / udp-client.c</strong> — Cliente UDP (Emissor)</p>
+      <ul>
+        <li><strong>Descrição:</strong> Recolhe eventos de sensores e os envia via UDP</li>
+        <li><strong>Inicialização:</strong> Aguarda 30 segundos para estabilização da rede</li>
+        <li><strong>Modo Unicast:</strong> Envia para IP/MAC específico do servidor (configurado por plataforma)</li>
+        <li><strong>Modo Multicast:</strong> Envia para todos os nós (ff02::1)</li>
+        <li><strong>Sensores Ativados:</strong>
+          <ul>
+            <li>SKY: Apenas temperatura</li>
+            <li>Z1: Temperatura + botão</li>
+          </ul>
+        </li>
+        <li><strong>Energest:</strong> Imprime CPU, LPM, Listen, Transmit em cada envio</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-client.h" class="file-link">Ver udp-client.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-client.c" class="file-link">Ver udp-client.c</a>
+    </div>
+
+    <div class="file-category">
+      <p><strong>udp-server.h / udp-server.c</strong> — Servidor UDP (Recetor)</p>
+      <ul>
+        <li><strong>Descrição:</strong> Recebe e interpreta pacotes UDP de sensores</li>
+        <li><strong>Callback:</strong> udp_rx_callback() processa cada pacote recebido</li>
+        <li><strong>Formatação de Saída:</strong>
+          <ul>
+            <li><strong>Temperatura:</strong> "Temp: XX.X C" (com decimais)</li>
+            <li><strong>Botão:</strong> "Button State: X" (valor discreto)</li>
+          </ul>
+        </li>
+        <li><strong>Validação:</strong> Verifica tamanho do pacote antes de processar</li>
+        <li><strong>Impressão:</strong> Endereço IP do cliente, seq, tipo, valor, timestamp</li>
+      </ul>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-server.h" class="file-link">Ver udp-server.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-server.c" class="file-link">Ver udp-server.c</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>🔄 Fluxo de Execução</h2>
+    <table>
+      <tr>
+        <th>Passo</th>
+        <th>Processo</th>
+        <th>Ação</th>
+        <th>Tempo</th>
+      </tr>
+      <tr>
+        <td>1</td>
+        <td>udp-client</td>
+        <td>Inicia e regista ligação UDP</td>
+        <td>0s</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>udp-client</td>
+        <td>Aguarda 30s para estabilização de rede</td>
+        <td>0-30s</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>udp-client</td>
+        <td>Ativa sensor de temperatura (periodic: 10s)</td>
+        <td>30s</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>udp-client</td>
+        <td>Ativa sensor de botão (Z1 apenas)</td>
+        <td>30s</td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>sensor-temp</td>
+        <td>Lê temperatura e envia evento</td>
+        <td>30s, 40s, 50s...</td>
+      </tr>
+      <tr>
+        <td>6</td>
+        <td>sensor-button</td>
+        <td>Aguarda pressão e envia evento (à pressão)</td>
+        <td>Evento</td>
+      </tr>
+      <tr>
+        <td>7</td>
+        <td>udp-client</td>
+        <td>Recebe evento e envia via UDP</td>
+        <td>Reativo</td>
+      </tr>
+      <tr>
+        <td>8</td>
+        <td>udp-server</td>
+        <td>Recebe e imprime pacote</td>
+        <td>Reativo</td>
+      </tr>
+      <tr>
+        <td>9</td>
+        <td>udp-client</td>
+        <td>Imprime métricas de energia (Energest)</td>
+        <td>A cada envio</td>
+      </tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>💡 Conceitos-Chave de Contiki OS</h2>
+    <table>
+      <tr>
+        <th>Conceito</th>
+        <th>Uso no Projeto</th>
+        <th>Ficheiro</th>
+      </tr>
+      <tr>
+        <td><strong>Processos</strong></td>
+        <td>PROCESS, PROCESS_THREAD, AUTOSTART_PROCESSES</td>
+        <td>sensor-*.c, udp-*.c</td>
+      </tr>
+      <tr>
+        <td><strong>Eventos</strong></td>
+        <td>process_alloc_event(), process_post(), PROCESS_WAIT_EVENT_UNTIL</td>
+        <td>sensor-*.c, udp-client.c</td>
+      </tr>
+      <tr>
+        <td><strong>Timers</strong></td>
+        <td>etimer_set(), etimer_expired(), etimer_reset()</td>
+        <td>sensor-temp.c</td>
+      </tr>
+      <tr>
+        <td><strong>Sensores</strong></td>
+        <td>SENSORS_ACTIVATE, sensor.value()</td>
+        <td>sensor-temp.c, sensor-button.c</td>
+      </tr>
+      <tr>
+        <td><strong>Network Stack</strong></td>
+        <td>simple_udp_register(), simple_udp_sendto()</td>
+        <td>udp-client.c, udp-server.c</td>
+      </tr>
+      <tr>
+        <td><strong>IPv6</strong></td>
+        <td>uip_ip6addr(), uip_ds6_nbr_add(), PROCESS_BROADCAST</td>
+        <td>udp-client.c</td>
+      </tr>
+      <tr>
+        <td><strong>Energia</strong></td>
+        <td>energest_type_time(), energest_flush()</td>
+        <td>udp-client.c, project-conf.h</td>
+      </tr>
+      <tr>
+        <td><strong>Compilação Condicional</strong></td>
+        <td>#if CONTIKI_TARGET_Z1, #if UNICAST, etc.</td>
+        <td>Todos os ficheiros</td>
+      </tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>🛠️ Compilação e Execução</h2>
+    <h3>Compilar para diferentes plataformas:</h3>
+    <pre class="code-block">
+# Cliente UDP para Z1
+$ make TARGET=z1 udp-client
+
+# Cliente UDP para SKY
+$ make TARGET=sky udp-client
+
+# Servidor UDP para Z1
+$ make TARGET=z1 udp-server
+
+# Limpeza de build
+$ bash clean.sh
+    </pre>
+    <h3>Modificar modo de comunicação:</h3>
+    <p>Editar <code>project-conf.h</code>:</p>
+    <pre class="code-block">
+#define UNICAST 1  // Unicast (para servidor específico)
+#define UNICAST 0  // Multicast (broadcast para todos)
+    </pre>
+  </section>
+
+  <section>
+    <h2>📊 Estrutura de Dados</h2>
+    <h3>Pacote de Sensor (pacote_sensor_t):</h3>
+    <pre class="code-block">
+typedef struct {
+  uint16_t seq;        // Número de sequência
+  uint8_t id;          // Identificador do sensor (ID_Z1_TEMP, etc)
+  uint32_t timestamp;  // Segundos desde boot
+  int16_t value;       // Valor do sensor (temperatura em 1/10 ºC, botão em pulsos)
+} __attribute__((packed)) pacote_sensor_t;
+
+// Tamanho: 8 bytes (alinhado para compatibilidade entre arquiteturas)
+    </pre>
+    <h3>Identificadores de Sensores:</h3>
+    <pre class="code-block">
+ID_Z1_TEMP    = 1   // Temperatura (Z1, sensor tmp102)
+ID_SKY_TEMP   = 2   // Temperatura (SKY, sensor sht11)
+ID_Z1_BUTTON  = 3   // Botão (Z1)
+ID_SKY_BUTTON = 4   // Botão (SKY, se disponível)
+    </pre>
+  </section>
+
+  <section>
+    <h2>🔗 Todos os Ficheiros do Projeto</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px;">
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/Makefile" class="file-link" style="text-align: center;">📄 Makefile</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/project-conf.h" class="file-link" style="text-align: center;">⚙️ project-conf.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/clean.sh" class="file-link" style="text-align: center;">🧹 clean.sh</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-common.h" class="file-link" style="text-align: center;">📚 sensor-common.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-temp.h" class="file-link" style="text-align: center;">🌡️ sensor-temp.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-temp.c" class="file-link" style="text-align: center;">🌡️ sensor-temp.c</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-button.h" class="file-link" style="text-align: center;">🔘 sensor-button.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/sensor-button.c" class="file-link" style="text-align: center;">🔘 sensor-button.c</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-client.h" class="file-link" style="text-align: center;">📡 udp-client.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-client.c" class="file-link" style="text-align: center;">📡 udp-client.c</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-server.h" class="file-link" style="text-align: center;">🖥️ udp-server.h</a>
+      <a href="https://github.com/cabreu/emeca-sd-tp4-2026/blob/main/udp-server.c" class="file-link" style="text-align: center;">🖥️ udp-server.c</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>📚 Aplicações e Extensões Possíveis</h2>
+    <ul>
+      <li><strong>Adicionar mais sensores:</strong> Humidade, luminosidade, movimento (criar novos ficheiros modulares)</li>
+      <li><strong>Implementar armazenamento:</strong> Guardar dados em EEPROM ou SD card</li>
+      <li><strong>Roteamento avançado:</strong> Implementar protocolo RPL para redes multi-salto</li>
+      <li><strong>Compressão de dados:</strong> Reduzir tamanho de pacotes para economizar energia</li>
+      <li><strong>Interface web:</strong> Dashboard para visualizar dados em tempo real</li>
+      <li><strong>Machine Learning:</strong> Análise de padrões de sensores no servidor</li>
+      <li><strong>Alertas:</strong> Notificações quando valores excedem limiares</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p><strong>Projeto Educacional — Contiki OS v3.x</strong></p>
+    <p>Instituto Politécnico de Viana do Castelo (IPVC) — 2026</p>
+    <p>Para questões sobre implementação ou extensions, consulte a documentação oficial de Contiki OS em <a href="https://contiki-ng.readthedocs.io/" target="_blank">contiki-ng.readthedocs.io</a></p>
+  </footer>
+</body>
+</html>
